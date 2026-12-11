@@ -1,0 +1,191 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPlanType(planType) {
+      return planType in ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'];
+    }
+
+    function isValidPaymentPlanType(planType) {
+      return planType in ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL', 'BALANCE_CLEAR'];
+    }
+
+    function isValidPaymentMode(mode) {
+      return mode in ['UPI', 'CASH', 'CARD'];
+    }
+
+    function isValidCheckInMethod(method) {
+      return method in ['SEARCH', 'QR_SCAN'];
+    }
+
+    function isValidMembershipStatus(status) {
+      return status in ['ACTIVE', 'EXPIRED', 'FEE_DUE'];
+    }
+
+    function isValidMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.memberCode is string && data.memberCode.size() >= 1 && data.memberCode.size() <= 24 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+             data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 24 &&
+             isValidPlanType(data.planType) &&
+             data.planDays is int && data.planDays >= 1 && data.planDays <= 366 &&
+             data.startDateEpochMs is int && data.startDateEpochMs >= 0 &&
+             data.expiryDateEpochMs is int && data.expiryDateEpochMs >= 0 &&
+             data.totalFee is number && data.totalFee >= 0 && data.totalFee <= 10000000 &&
+             data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 10000000 &&
+             data.pendingBalance is number && data.pendingBalance >= 0 && data.pendingBalance <= 10000000 &&
+             isValidPaymentMode(data.lastPaymentMode) &&
+             data.lastCheckInEpochMs is int && data.lastCheckInEpochMs >= 0 &&
+             (!('photoBase64' in data) || data.photoBase64 == null || (data.photoBase64 is string && data.photoBase64.size() <= 45000)) &&
+             (!('lastCheckInDate' in data) || data.lastCheckInDate == null || (data.lastCheckInDate is string && data.lastCheckInDate.size() <= 16)) &&
+             (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.memberId) &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             data.memberPhone is string && data.memberPhone.size() >= 5 && data.memberPhone.size() <= 24 &&
+             isValidPaymentPlanType(data.planType) &&
+             data.planDays is int && data.planDays >= 0 && data.planDays <= 366 &&
+             data.totalFee is number && data.totalFee >= 0 && data.totalFee <= 10000000 &&
+             data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 10000000 &&
+             data.pendingBalance is number && data.pendingBalance >= 0 && data.pendingBalance <= 10000000 &&
+             isValidPaymentMode(data.paymentMode) &&
+             data.newExpiryDateEpochMs is int && data.newExpiryDateEpochMs >= 0 &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.memberId) &&
+             data.memberCode is string && data.memberCode.size() >= 1 && data.memberCode.size() <= 24 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             data.memberPhone is string && data.memberPhone.size() >= 5 && data.memberPhone.size() <= 24 &&
+             (!('photoBase64' in data) || data.photoBase64 == null || (data.photoBase64 is string && data.photoBase64.size() <= 45000)) &&
+             data.checkInDate is string && data.checkInDate.size() == 10 &&
+             data.checkInTimeLabel is string && data.checkInTimeLabel.size() >= 1 && data.checkInTimeLabel.size() <= 20 &&
+             isValidCheckInMethod(data.checkInMethod) &&
+             isValidMembershipStatus(data.membershipStatus) &&
+             data.checkInEpochMs is int && data.checkInEpochMs > 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/members/{memberId} {
+      allow get: if isOwner(userId) && isValidId(memberId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(memberId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'memberCode', 'fullName', 'phone',
+                         'planType', 'planDays', 'startDateEpochMs', 'expiryDateEpochMs',
+                         'totalFee', 'amountPaid', 'pendingBalance', 'lastPaymentMode',
+                         'lastCheckInEpochMs', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'memberCode', 'fullName', 'phone',
+                         'planType', 'planDays', 'startDateEpochMs', 'expiryDateEpochMs',
+                         'totalFee', 'amountPaid', 'pendingBalance', 'lastPaymentMode',
+                         'photoBase64', 'lastCheckInEpochMs', 'lastCheckInDate', 'notes',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMember(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(memberId) &&
+                       isValidMember(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Attendance check-in update
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'lastCheckInEpochMs', 'lastCheckInDate', 'updatedAt'
+                         ]) ||
+                         // Action: Profile edit, fee payment, or membership renewal
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'memberCode', 'fullName', 'phone', 'planType', 'planDays',
+                           'startDateEpochMs', 'expiryDateEpochMs', 'totalFee', 'amountPaid',
+                           'pendingBalance', 'lastPaymentMode', 'photoBase64', 'notes', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(memberId);
+    }
+
+    match /users/{userId}/payments/{paymentId} {
+      allow get: if isOwner(userId) && isValidId(paymentId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(paymentId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'memberId', 'memberName', 'memberPhone',
+                         'planType', 'planDays', 'totalFee', 'amountPaid',
+                         'pendingBalance', 'paymentMode', 'newExpiryDateEpochMs', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'memberId', 'memberName', 'memberPhone',
+                         'planType', 'planDays', 'totalFee', 'amountPaid',
+                         'pendingBalance', 'paymentMode', 'newExpiryDateEpochMs',
+                         'note', 'createdAt'
+                       ]) &&
+                       isValidPaymentRecord(incoming());
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(paymentId);
+    }
+
+    match /users/{userId}/attendance/{attendanceId} {
+      allow get: if isOwner(userId) && isValidId(attendanceId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(attendanceId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'memberId', 'memberCode', 'memberName', 'memberPhone',
+                         'checkInDate', 'checkInTimeLabel', 'checkInMethod',
+                         'membershipStatus', 'checkInEpochMs', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'memberId', 'memberCode', 'memberName', 'memberPhone',
+                         'photoBase64', 'checkInDate', 'checkInTimeLabel', 'checkInMethod',
+                         'membershipStatus', 'checkInEpochMs', 'createdAt'
+                       ]) &&
+                       isValidAttendanceRecord(incoming());
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(attendanceId);
+    }
+  }
+}

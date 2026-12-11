@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "A gym member profile, membership plan, balance, and check-in metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "memberCode": {
+          "type": "string",
+          "description": "Human-readable unique member badge code (e.g., FL-1042)."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Member full name."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Member phone number with country code for WhatsApp reminders."
+        },
+        "planType": {
+          "type": "string",
+          "enum": ["MONTHLY", "QUARTERLY", "HALF_YEARLY", "ANNUAL"],
+          "description": "Membership duration tier."
+        },
+        "planDays": {
+          "type": "integer",
+          "description": "Membership duration in days (30, 90, 180, or 365)."
+        },
+        "startDateEpochMs": {
+          "type": "integer",
+          "description": "Membership start/renewal date in epoch milliseconds."
+        },
+        "expiryDateEpochMs": {
+          "type": "integer",
+          "description": "Auto-calculated membership expiry date in epoch milliseconds."
+        },
+        "totalFee": {
+          "type": "number",
+          "description": "Total fee for the current plan."
+        },
+        "amountPaid": {
+          "type": "number",
+          "description": "Amount paid toward the current plan."
+        },
+        "pendingBalance": {
+          "type": "number",
+          "description": "Remaining balance due."
+        },
+        "lastPaymentMode": {
+          "type": "string",
+          "enum": ["UPI", "CASH", "CARD"],
+          "description": "Most recent payment mode."
+        },
+        "photoBase64": {
+          "type": "string",
+          "description": "Optional compressed JPEG base64 avatar thumbnail."
+        },
+        "lastCheckInEpochMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds of last attendance check-in, or 0 if never."
+        },
+        "lastCheckInDate": {
+          "type": "string",
+          "description": "Optional yyyy-MM-dd string of last check-in."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional member notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp (clients must submit FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp (clients must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "memberCode",
+        "fullName",
+        "phone",
+        "planType",
+        "planDays",
+        "startDateEpochMs",
+        "expiryDateEpochMs",
+        "totalFee",
+        "amountPaid",
+        "pendingBalance",
+        "lastPaymentMode",
+        "lastCheckInEpochMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "A fee or renewal payment entry linked to a gym member.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "memberId": {
+          "type": "string",
+          "description": "Target Member document ID."
+        },
+        "memberName": {
+          "type": "string",
+          "description": "Denormalized member name at payment time."
+        },
+        "memberPhone": {
+          "type": "string",
+          "description": "Denormalized member phone."
+        },
+        "planType": {
+          "type": "string",
+          "enum": ["MONTHLY", "QUARTERLY", "HALF_YEARLY", "ANNUAL", "BALANCE_CLEAR"],
+          "description": "Plan tier or balance payment."
+        },
+        "planDays": {
+          "type": "integer",
+          "description": "Plan days added (0 for balance-only payment)."
+        },
+        "totalFee": {
+          "type": "number",
+          "description": "Total fee billed."
+        },
+        "amountPaid": {
+          "type": "number",
+          "description": "Amount paid in this transaction."
+        },
+        "pendingBalance": {
+          "type": "number",
+          "description": "Remaining pending balance after payment."
+        },
+        "paymentMode": {
+          "type": "string",
+          "enum": ["UPI", "CASH", "CARD"],
+          "description": "Payment method."
+        },
+        "newExpiryDateEpochMs": {
+          "type": "integer",
+          "description": "Resulting membership expiry timestamp."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional payment note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (clients must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "memberId",
+        "memberName",
+        "memberPhone",
+        "planType",
+        "planDays",
+        "totalFee",
+        "amountPaid",
+        "pendingBalance",
+        "paymentMode",
+        "newExpiryDateEpochMs",
+        "createdAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "A daily member attendance check-in entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "memberId": {
+          "type": "string",
+          "description": "Checked-in Member document ID."
+        },
+        "memberCode": {
+          "type": "string",
+          "description": "Member badge code."
+        },
+        "memberName": {
+          "type": "string",
+          "description": "Member full name."
+        },
+        "memberPhone": {
+          "type": "string",
+          "description": "Member phone number."
+        },
+        "photoBase64": {
+          "type": "string",
+          "description": "Optional compressed avatar thumbnail."
+        },
+        "checkInDate": {
+          "type": "string",
+          "description": "Check-in local date formatted as yyyy-MM-dd."
+        },
+        "checkInTimeLabel": {
+          "type": "string",
+          "description": "Formatted local check-in time."
+        },
+        "checkInMethod": {
+          "type": "string",
+          "enum": ["SEARCH", "QR_SCAN"],
+          "description": "How the check-in was logged."
+        },
+        "membershipStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "EXPIRED", "FEE_DUE"],
+          "description": "Membership status at check-in time."
+        },
+        "checkInEpochMs": {
+          "type": "integer",
+          "description": "Check-in timestamp in epoch milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (clients must submit FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "memberId",
+        "memberCode",
+        "memberName",
+        "memberPhone",
+        "checkInDate",
+        "checkInTimeLabel",
+        "checkInMethod",
+        "membershipStatus",
+        "checkInEpochMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/members/{memberId}": {
+      "schema": {
+        "$ref": "#/entities/Member"
+      },
+      "description": "Gym members owned by the authenticated gym manager."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": {
+        "$ref": "#/entities/PaymentRecord"
+      },
+      "description": "Fee and renewal payment ledger owned by the authenticated gym manager."
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": {
+        "$ref": "#/entities/AttendanceRecord"
+      },
+      "description": "Daily member attendance check-in records owned by the authenticated gym manager."
+    }
+  }
+}
